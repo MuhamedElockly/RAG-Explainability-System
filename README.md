@@ -1,235 +1,149 @@
 # RAG Explainability System for IoT Intrusion Detection
 
-This repository has two parts:
+A deep learning model detects attacks in IoT network traffic. This system then explains each detection: which features drove it (SHAP), what is known about that attack (RAG), and what it means in plain language (LLM). The result is one PDF report per incident.
 
-1. **RAG explainability system** (`nids_explain/`): takes the prediction of a trained intrusion detection model and explains it with SHAP, retrieved attack knowledge (RAG) and an LLM, then writes a PDF report for each incident.
-2. **Model training code** (`training/`): the Python code of the TCN-BiLSTM-Attention model, trained on CICIoT2023. See [training/README.md](training/README.md).
+The repository contains both parts of the work:
 
-**Technical deep dive:** [docs/RAG_SYSTEM.md](docs/RAG_SYSTEM.md) describes the vector **RAG** stack (Markdown chunking, embedding model `all-MiniLM-L6-v2`, Chroma, query expansion, Gemini integration).
+| Part | Folder | What it does |
+|------|--------|--------------|
+| **1. Model training** | [`training/`](training/) | Trains the TCN-BiLSTM-Attention detector on CICIoT2023. Includes the [original notebook](training/notebooks/TCN_BiLSTM_Attention.ipynb). |
+| **2. RAG explainability** | [`nids_explain/`](nids_explain/) | Loads the trained model, explains its predictions and writes the reports. |
 
-End-to-end pipeline for **network intrusion detection (IDS) explainability**: load a trained sequence model on flow features, run **blind inference** (no labels fed to the model), compute **Kernel SHAP** on the predicted class, enrich with **vector RAG** (Chroma + sentence-transformers over `nids_explain/llm/rag_corpus/`), optionally call **Google Gemini** for an operator-facing narrative, and write **one PDF per predicted attack incident**.
+The trained model is included in [`model_artifacts/`](model_artifacts/), so part 2 runs without training first.
 
----
-
-## What this project does
-
-| Stage | Description |
-|--------|-------------|
-| **Sampling** | Random contiguous windows from a CSV using only **numeric feature columns** trained with the model. True labels are never passed to the network. |
-| **Inference** | Keras `.keras` model outputs per-class probabilities for each window. |
-| **Filtering** | Windows predicted as **BENIGN** skip report generation; **attack classes** trigger explainability. |
-| **SHAP** | Kernel SHAP explains the **softmax probability of the predicted class**, aggregating contributions over time steps per feature. |
-| **RAG** | `attack_kb.get_attack_context(class, event)` retrieves top‑k corpus chunks from a local **Chroma** store (`rag_chroma/`), query-expanded with top‑3 labels and SHAP feature names (`RAG_DISABLE=1` → short static fallback). |
-| **LLM** | Gemini turns SHAP + probabilities + retrieved RAG chunks into plain-language narrative (with retries on rate limits; fallback if disabled or quota exhausted). |
-| **Reporting** | Matplotlib builds a high-contrast **incident PDF** per attack prediction under `incident_reports/`. |
-
----
-
-## System overview
+## Workflow
 
 ```mermaid
-flowchart LR
-  CSV[(Network flow CSV)]
-  subgraph ingest [Data]
-    CSV --> Blind[Random blind windows]
-    Blind --> Model[Keras IDS model]
+flowchart TB
+  subgraph T["1. Model training (training/)"]
+    direction LR
+    A[CICIoT2023 CSV files] --> B[Group labels into 8 classes]
+    B --> C[Balance and split]
+    C --> D[Select 28 features and scale]
+    D --> E[Windows of 10 rows]
+    E --> F[Train TCN-BiLSTM-Attention]
   end
-  subgraph explain [Explainability]
-    Model --> SHAP[Kernel SHAP]
-    SHAP --> RAG[Chroma retrieval]
-    RAG --> Gemini[Gemini narrative]
+  subgraph R["2. RAG explainability (nids_explain/)"]
+    direction LR
+    H[Flow features] --> I[Predict class]
+    I -->|BENIGN| J[No report]
+    I -->|Attack| K[Kernel SHAP]
+    K --> L[Retrieve attack knowledge]
+    L --> M[LLM explanation]
+    M --> N[PDF report]
   end
-  subgraph out [Output]
-    Gemini --> PDF[Incident PDFs]
-    SHAP --> PDF
-    RAG --> PDF
-  end
+  T -->|"model_artifacts/"| R
 ```
 
----
+For each window of traffic, the explainability system works as follows:
 
-## Repository layout
+1. **Predict.** The model reads 10 rows of 28 features and returns a probability for each class. It never sees the dataset label.
+2. **Filter.** Windows predicted as `BENIGN` stop here. Every other class continues.
+3. **Attribute.** Kernel SHAP measures how much each feature raised or lowered the probability of the predicted class.
+4. **Retrieve.** The predicted class and the top SHAP features form a query to a Chroma vector store of attack descriptions.
+5. **Explain.** Gemini receives the prediction, the SHAP values and the retrieved text, and writes the explanation.
+6. **Report.** Everything is saved as a PDF in `incident_reports/`.
 
-| Path | Role |
-|------|------|
-| `docs/RAG_SYSTEM.md` | Detailed RAG design (chunking, embeddings, Chroma retrieval, Gemini merge). |
-| `test_model.py` | Entry point; calls `nids_explain.pipeline.main`. |
-| `nids_explain/pipeline.py` | Orchestrates blind sampling → predict → SHAP → LLM → PDF. |
-| `nids_explain/config.py` | Paths, seeds, SHAP/Gemini tuning via environment variables. |
-| `nids_explain/core/tf_setup.py` | TensorFlow noise suppression; enables unsafe deserialization for custom Lambda load. |
-| `nids_explain/core/env_loader.py` | Loads `.env` into `os.environ` (does not override existing vars). |
-| `nids_explain/data/dataset.py` | Resolves dataset CSV path (`DATASET_CSV` or defaults). |
-| `nids_explain/data/blind_sampling.py` | Random windows + extra background windows for SHAP. |
-| `nids_explain/data/labels.py` | Label utilities (package consistency). |
-| `nids_explain/model/loader.py` | Loads `.keras` zip; patches Lambda layer config for deserialization. |
-| `nids_explain/explain/shap_attribution.py` | Kernel SHAP on predicted-class probability; top‑k features. |
-| `nids_explain/llm/attack_kb.py` | RAG façade: retrieval + prompt header; optional static fallback. |
-| `nids_explain/llm/rag_engine.py` | Chroma ingest (auto on first run) + retrieval API. |
-| `nids_explain/llm/rag_corpus/*.md` | Attack-family corpus (Markdown `##` sections → chunks). |
-| `nids_explain/llm/gemini.py` | Gemini init (new `google.genai` or legacy `google.generativeai`), retries on 429, optional `GEMINI_DISABLE`, fallback narrative. |
-| `nids_explain/report/incident_pdf.py` | Single-incident PDF layout (verdict banner, SHAP table, reference block, LLM text). |
-| `nids_explain/utils/probability.py` | Top‑k class probability strings for reports. |
-| `training/` | Training code of the TCN-BiLSTM-Attention model, split into modules, with the original notebook. |
-| `model_artifacts/` | Trained model `.keras`, `label_encoder.joblib`, `scaler.joblib`, `feature_names.joblib`. |
-| `fix_assets.py` | Validates artifacts, clears Python caches, optionally deletes generated PDFs. |
-| `export_attack_sample.py` | Writes `sample_datasets/attacks_sample.csv` — stratified attack rows from the resolved CIC CSV (for smaller local experiments; set `DATASET_CSV` if needed). |
-| `sample_datasets/` | Holds generated `attacks_sample.csv` (gitignored; keep folder via `.gitkeep`). |
+## Sample report
 
----
+| Page 1: prediction, SHAP values, explanation | Page 2: retrieved knowledge |
+|---|---|
+| ![Report page 1](docs/images/sample_report_page1.png) | ![Report page 2](docs/images/sample_report_page2.png) |
 
-## Prerequisites
+The prediction, SHAP values and retrieved text come from a run of this repository. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
 
-- **Python 3.10+** (project developed with 3.10).
-- **GPU optional** — SHAP and inference can be CPU-heavy; TensorFlow will use GPU if configured.
+## Quick start
 
----
-
-## Installation
-
-From the project root (this folder):
+Python 3.10 or later. A GPU is optional for the explainability system and recommended for training.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate   # Windows
-# source .venv/bin/activate   # Linux/macOS
-
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # Linux / macOS
 pip install -r requirements.txt
 ```
 
----
+**Run the explainability system**
 
-## Configuration
+1. Download a CSV file of [CICIoT2023](https://www.unb.ca/cic/datasets/iotdataset-2023.html). The data is not included here.
+2. Copy `.env.example` to `.env` and set:
 
-Create a `.env` file in the project root (see `.env.example`). `nids_explain/config.py` loads it before it reads any setting. Run the commands from the project root so the file is found.
+   ```text
+   DATASET_CSV=path/to/file.csv
+   GEMINI_API_KEY=your-key
+   ```
 
-### Core
+   To run without an API key, set `GEMINI_DISABLE=1`. The reports then use a built-in text template instead of an LLM.
+3. Run:
 
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `DATASET_CSV` | *(see `dataset.py`)* | Absolute or relative path to the flow-features CSV. If unset, code tries bundled/default paths. |
-| `EXPLAIN_SEED` | `42` | RNG seed for reproducible blind windows and SHAP background sampling. |
-| `BLIND_SAMPLE_COUNT` | `8` | Number of random windows sampled per run. |
-| `WINDOW_ROWS` | `10` | Rows per sliding window (sequence length). |
-| `BLIND_BACKGROUND_WINDOWS` | `24` | Extra random windows pooled with blind samples for Kernel SHAP background. |
-| `CSV_READ_NROWS` | `800000` | Max rows read from CSV when loading (trim for faster experiments). |
-| `INCIDENT_REPORTS_DIR` | `incident_reports` | Output directory for PDFs (relative to project root unless absolute). |
+   ```bash
+   python test_model.py
+   ```
 
-### SHAP
+The first run downloads the embedding model and builds the vector store. All settings are listed in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `TOP_SHAP_FEATURES` | `10` | How many top \|SHAP\| features to show and send to Gemini. |
-| `SHAP_NSAMPLES` | `256` | Kernel SHAP `nsamples`. |
-| `SHAP_BG_MAX` | `16` | Max background windows per explained instance (excluding self). |
-
-### Gemini
-
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `GEMINI_API_KEY` | — | Required for live LLM text (unless disabled). |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Model id for `generate_content`. |
-| `GEMINI_INTER_REQUEST_DELAY_SEC` | `4` | Pause between successive LLM calls in one run (reduces bursts). |
-| `GEMINI_MAX_RETRIES` | `8` | Retries on 429 / quota with backoff. |
-| `GEMINI_DISABLE` | — | Set to `1`, `true`, or `yes` to skip API calls and use built-in fallback narrative in PDFs. |
-
-Free-tier quotas are tight (e.g. daily request limits per model). See [Gemini rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) and [usage dashboard](https://ai.dev/rate-limit).
-
-### Legacy / housekeeping
-
-| Variable | Meaning |
-|----------|---------|
-| `REPORT_FILENAME` | Used only by `fix_assets.py` with `CLEAN_REPORTS` for the legacy consolidated PDF name. |
-| `CLEAN_REPORTS=1` | With `fix_assets.py`, removes legacy consolidated PDF and `incident_reports/*.pdf`. |
-
----
-
-## Model artifacts (`model_artifacts/`)
-
-The pipeline expects:
-
-- `iot_model_20260507_171659.keras` — trained Keras model (filename is configured in `config.py`).
-- `label_encoder.joblib` — sklearn label encoder (`classes_` order must match training).
-- `scaler.joblib` — fitted scaler applied row-wise inside each window.
-- `feature_names.joblib` — ordered list of column names used as model inputs.
-
-To use another model export, update `MODEL_FILENAME` (and related filenames) in `nids_explain/config.py` or mirror the same filenames.
-
----
-
-## Dataset
-
-Provide a CSV whose **feature columns match** `feature_names.joblib`. The label column is **not** fed to the model; sampling uses numeric features only.
-
-Default relative layout in code points at `CICIoT2023/part-00000-363d1ba3-8ab5-4f96-bc25-4d5862db7cb9-c000.csv` if that path exists; otherwise set **`DATASET_CSV`** explicitly.
-
----
-
-## Running
+**Train the model**
 
 ```bash
-python test_model.py
+python -m training.main
 ```
 
-Examples:
+The data paths, hyperparameters and steps are in [training/README.md](training/README.md).
 
-```bash
-set EXPLAIN_SEED=99
-set BLIND_SAMPLE_COUNT=4
-python test_model.py
+## Repository structure
+
+```text
+training/                 Part 1: model training
+  notebooks/                Original notebook
+  main.py                   Runs the full training pipeline
+  config.py                 Parameters and paths
+  data_loader.py            Loading, splitting, sliding windows
+  preprocessing.py          Label grouping, feature selection, scaling
+  balancing.py              Undersampling and SMOTE
+  model.py, train.py        Network and training loop
+  evaluate.py, explain.py   Metrics, plots, dataset-level SHAP
+  utils.py                  Checks, saving the trained system
+
+nids_explain/             Part 2: RAG explainability system
+  pipeline.py               Runs all steps in order
+  config.py                 Paths and settings
+  data/                     Dataset loading and window sampling
+  model/                    Model loading
+  explain/                  Kernel SHAP
+  llm/                      Retrieval, Gemini and the knowledge corpus
+  report/                   PDF report
+
+model_artifacts/          Trained model, scaler, label encoder, feature names
+docs/                     RAG design, configuration, images
+test_model.py             Entry point of the explainability system
+export_attack_sample.py   Optional: creates a small attack-only CSV
+fix_assets.py             Optional: checks the model files
 ```
 
-```bash
-set GEMINI_DISABLE=1
-python test_model.py
-```
+## Model
 
----
+| Item | Value |
+|------|-------|
+| Architecture | TCN and BiLSTM branches, softmax attention over time, dense classifier |
+| Input | Window of 10 rows with 28 features |
+| Output | `BENIGN`, `BRUTE_FORCE`, `DDOS`, `DOS`, `MIRAI`, `RECON`, `SPOOFING`, `WEB_ATTACK` |
+| Dataset | CICIoT2023: 33 attack types and benign traffic, grouped into the 8 classes |
 
-## Outputs
+## Retrieval
 
-- **`incident_reports/`** — PDFs named by incident index and predicted class, e.g. `incident_000_<CLASS>_*.pdf`.
-- Each PDF includes: predicted class, confidence, top‑3 probabilities, SHAP table, retrieved attack reference text, and Gemini narrative (or fallback text).
+| Item | Value |
+|------|-------|
+| Knowledge corpus | One Markdown file per class, one chunk per `##` section |
+| Embedding model | `all-MiniLM-L6-v2` |
+| Vector store | Chroma |
+| Retrieved text | 6 chunks: up to 4 from the predicted class, the rest from the whole corpus |
+| LLM | Gemini 2.5 Flash (configurable) |
 
----
+The full design is in [docs/RAG_SYSTEM.md](docs/RAG_SYSTEM.md).
 
-## Utility: `fix_assets.py`
+## Known limitations
 
-Validates that required files exist under `model_artifacts/`, checks the `.keras` archive contains `config.json`, clears `__pycache__` / `.pyc`, and optional test caches.
-
-```bash
-python fix_assets.py
-```
-
-To also delete generated PDFs:
-
-```bash
-set CLEAN_REPORTS=1
-python fix_assets.py
-```
-
----
-
-## Security note on secrets
-
-**Do not commit `.env` or API keys.** If a key is ever pushed to a remote, revoke it in [Google AI Studio](https://aistudio.google.com/) or your Cloud project and use repository secrets / local `.env` only.
-
----
-
-## Extending the project
-
-- **Richer corpus**: Edit or add Markdown under `nids_explain/llm/rag_corpus/` (`##` headings define chunks); set `RAG_FORCE_REBUILD=1` once to re-embed into `rag_chroma/`.
-- **Attack-only CSV slice**: Run `python export_attack_sample.py` → `sample_datasets/attacks_sample.csv` (`ATTACK_SAMPLE_MAX_ROWS`, `ATTACK_SAMPLE_SCAN_NROWS`).
-- **Different LLM**: Add a sibling module to `gemini.py` and swap the call in `pipeline.py`.
-- **Batching**: Reduce `BLIND_SAMPLE_COUNT` or attack-only filtering to limit PDF and Gemini calls.
-
----
-
-## Troubleshooting
-
-| Issue | What to try |
-|-------|-------------|
-| `Dataset CSV not found` | Set `DATASET_CSV` to a valid path. |
-| Gemini `429` / quota | Wait for quota reset, enable billing, switch `GEMINI_MODEL`, reduce samples, or `GEMINI_DISABLE=1`. |
-| Model load errors | Run `fix_assets.py`; ensure `tf_setup` is imported before load (handled by `pipeline.py`). |
-| Empty incident PDFs folder | All sampled windows predicted BENIGN — increase `BLIND_SAMPLE_COUNT` or change `EXPLAIN_SEED`. |
-| RAG slow first run | Sentence-transformers downloads `RAG_EMBEDDING_MODEL` weights once; Chroma builds `rag_chroma/` on first retrieval. Use `RAG_DISABLE=1` to skip. |
+- **Label names.** Five label names in `training/preprocessing.py` differ from the names in the dataset files: `DDoS-RSTFINFlood`, `MITM-ArpSpoofing`, `VulnerabilityScan`, `SqlInjection` and `Uploading_Attack`. The training code groups these five attacks under `BENIGN`, and the included model was trained this way. `nids_explain/data/labels.py` uses the dataset's names.
+- **Balancing order.** Undersampling and SMOTE run before the train/validation/test split.
+- **Offline input.** The system reads feature CSV files. It does not capture live packets or extract features from them.
+- **SHAP values are approximate.** They describe the model's behavior, not the cause of the traffic.
