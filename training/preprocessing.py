@@ -11,16 +11,16 @@ def group_labels_to_8_classes(label):
 
     mapping = {
         # 1. (WEB_ATTACK)
-        'SQLInjection': 'WEB_ATTACK',
+        'SqlInjection': 'WEB_ATTACK',
         'CommandInjection': 'WEB_ATTACK',
         'Backdoor_Malware': 'WEB_ATTACK',
-        'Upload_Attack': 'WEB_ATTACK',
+        'Uploading_Attack': 'WEB_ATTACK',
         'XSS': 'WEB_ATTACK',
 
         # 2.  (RECON)
         'Recon-PingSweep': 'RECON',
         'Recon-OSScan': 'RECON',
-        'Recon-VulnerabilityScan': 'RECON',
+        'VulnerabilityScan': 'RECON',
         'Recon-PortScan': 'RECON',
         'Recon-HostDiscovery': 'RECON',
 
@@ -29,7 +29,7 @@ def group_labels_to_8_classes(label):
         'BrowserHijacking': 'BRUTE_FORCE',
 
         # 4. (SPOOFING)
-        'ARP_Spoofing': 'SPOOFING',
+        'MITM-ArpSpoofing': 'SPOOFING',
         'DNS_Spoofing': 'SPOOFING',
 
         # 5. (DDOS)
@@ -37,7 +37,7 @@ def group_labels_to_8_classes(label):
         'DDoS-UDP_Flood': 'DDOS',
         'DDoS-SlowLoris': 'DDOS',
         'DDoS-ICMP_Flood': 'DDOS',
-        'DDoS-RSTFIN_Flood': 'DDOS',
+        'DDoS-RSTFINFlood': 'DDOS',
         'DDoS-PSHACK_Flood': 'DDOS',
         'DDoS-HTTP_Flood': 'DDOS',
         'DDoS-UDP_Fragmentation': 'DDOS',
@@ -61,7 +61,10 @@ def group_labels_to_8_classes(label):
         'BenignTraffic': 'BENIGN'
     }
 
-    return mapping.get(label, 'BENIGN')
+    # An unknown name stops the run instead of being counted as benign traffic.
+    if label not in mapping:
+        raise ValueError(f"Unknown label: {label!r}")
+    return mapping[label]
 
 
 def preprocess_multiclass_paper(df, le=None):

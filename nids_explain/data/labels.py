@@ -39,4 +39,7 @@ def group_labels_to_8_classes(label):
         "Mirai-udpplain": "MIRAI",
         "BenignTraffic": "BENIGN",
     }
-    return mapping.get(label, "BENIGN")
+    # An unknown name stops the run instead of being counted as benign traffic.
+    if label not in mapping:
+        raise ValueError(f"Unknown label: {label!r}")
+    return mapping[label]

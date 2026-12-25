@@ -1,6 +1,8 @@
 # TCN-BiLSTM-Attention model: training code
 
-Python version of [notebooks/TCN_BiLSTM_Attention.ipynb](notebooks/TCN_BiLSTM_Attention.ipynb), split into modules. The logic is the same as in the notebook.
+Python version of [notebooks/TCN_BiLSTM_Attention.ipynb](notebooks/TCN_BiLSTM_Attention.ipynb), split into modules.
+
+The logic is the same as in the notebook, with one correction: in `preprocessing.py`, five label names now match the dataset files, and an unknown label stops the run instead of being counted as `BENIGN`. The notebook is kept as it was when the included model was trained.
 
 ## Files
 
