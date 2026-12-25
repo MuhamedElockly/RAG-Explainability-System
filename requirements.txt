@@ -1,0 +1,24 @@
+# Tested with Python 3.11
+# Install: pip install -r requirements.txt
+
+numpy==2.4.6
+pandas==3.1.2
+joblib==1.6.0
+tensorflow==2.20.0
+keras==3.10.0
+shap==0.51.0
+matplotlib==3.11.2
+
+# Same version as the saved scaler and label encoder
+scikit-learn==1.8.0
+
+# Training only
+imbalanced-learn==0.14.2
+seaborn==0.13.2
+
+# Vector RAG
+chromadb==1.5.9
+sentence-transformers==6.3.0
+
+# Gemini
+google-genai==3.12.0

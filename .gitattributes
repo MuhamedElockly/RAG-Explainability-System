@@ -1,0 +1,4 @@
+# Keep the RAG corpus byte-identical: its hash decides when the index is rebuilt
+nids_explain/llm/rag_corpus/*.md -text
+*.keras binary
+*.joblib binary
