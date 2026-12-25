@@ -27,7 +27,11 @@ from nids_explain.data.blind_sampling import sample_background_windows, sample_r
 from nids_explain.data.dataset import resolve_dataset_path
 from nids_explain.explain.shap_attribution import compute_shap_top_features
 from nids_explain.llm.attack_kb import get_attack_context
-from nids_explain.llm.gemini import generate_blind_incident_report, init_gemini
+from nids_explain.llm.gemini import (
+    generate_blind_incident_report,
+    init_gemini,
+    narrative_source,
+)
 from nids_explain.model.loader import load_and_patch_model
 from nids_explain.report.incident_pdf import incident_pdf_path, write_incident_pdf
 from nids_explain.utils.probability import top_k_class_string
@@ -112,6 +116,7 @@ def run_blind_incidents(le, trained_features, scaler, model, gemini_bundle, data
             "row_start": int(row_starts[i]),
             "shap_nsamples": shap_meta.get("shap_nsamples", SHAP_NSAMPLES),
             "background_pool": shap_pool.shape[0],
+            "narrative_source": narrative_source(llm_text),
         }
         write_incident_pdf(
             out_pdf,

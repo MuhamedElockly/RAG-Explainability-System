@@ -67,11 +67,19 @@ def _call_gemini_once(provider: str, client, prompt: str) -> str:
     return (response.text or "").strip()
 
 
+_FALLBACK_NOTICE = "Automated Gemini narrative unavailable (API quota, rate limit, or network)."
+
+
+def narrative_source(text: str) -> str:
+    """Who wrote the narrative: the configured Gemini model or the built-in template."""
+    return "built-in template (no LLM)" if text.startswith(_FALLBACK_NOTICE) else GEMINI_MODEL
+
+
 def _fallback_narrative(event: dict, rag_context: str, reason: str) -> str:
     feats = event.get("shap_top_features") or []
     top = feats[:4]
     lines = [
-        "Automated Gemini narrative unavailable (API quota, rate limit, or network).",
+        _FALLBACK_NOTICE,
         f"Reason: {reason[:500]}",
         "",
         f"Model prediction: {event.get('predicted_class')} at {float(event.get('confidence', 0)):.2f}% confidence.",
