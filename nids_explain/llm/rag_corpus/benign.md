@@ -1,17 +1,37 @@
-# BENIGN (reference for contrast)
+# BENIGN: normal traffic
 
-## Operational meaning in IDS pipelines
+## Definition
 
-Benign flows represent legitimate user sessions, automation, telemetry, backups, patches, APIs, VoIP/video, browsing, SSH admin work, downloads, IoT chatter, DNS resolution, DHCP, NTP, and similar expected traffic. The absence of an attack does not mean “empty network”—it means no decision rule or model has enough evidence to label the window as an attack family.
+Benign traffic is the legitimate use of the network. In CICIoT2023 it was captured over 16 hours without attacks, with the devices idle and with people using them: sensor data, smart speaker requests and video from smart cameras.
 
-## Flow-feature patterns that often look “normal”
+Sources:
+- Neto et al., CICIoT2023, Sensors 23(13), 5941, 2023. <https://doi.org/10.3390/s23135941>
 
-Benign traffic usually shows protocol mixes that match the segment (e.g., HTTP/S for web servers, SSH for admin hosts), relatively stable inter-arrival times at the flow level, packet sizes that follow application MTU and TCP windowing, and bi-directional conversations with sensible endpoint roles. Bursts can still appear (downloads, streaming, scans from misconfigured clients) so models should not equate “spiky” with malicious by default.
+## Normal traffic as a baseline
 
-## Common confusions with attacks
+Anomaly-based detection compares current activity with a profile of normal behavior for users, hosts, connections or applications. The profile is built by observing typical activity over a period of time, and it becomes inaccurate as systems and networks change.
 
-Short high-rate episodes can resemble early DDoS; failed logins can resemble brute force; wide port contact lists can resemble reconnaissance; inconsistent addresses can resemble spoofing. Contextual baselines, asset roles, and multi-feature agreement matter. SHAP on a single window is a local explanation: it says which features moved this prediction, not that the remote host is “known bad.”
+Sources:
+- NIST SP 800-94, Guide to Intrusion Detection and Prevention Systems. <https://doi.org/10.6028/NIST.SP.800-94>
 
-## Analyst checklist
+## False positives
 
-Validate against inventory and expected services, check time-of-day and business patterns, correlate with auth logs and WAF if web, and prefer sustained behavioral signals over one-off flow oddities before blocking.
+A false positive is benign activity reported as malicious. It is common when normal activity differs strongly from the profile. A large file transfer that happens once a month can raise an alert because it was not seen during training.
+
+Sources:
+- NIST SP 800-94, Guide to Intrusion Detection and Prevention Systems. <https://doi.org/10.6028/NIST.SP.800-94>
+
+## False negatives
+
+A false negative is an attack that the system fails to identify. False positives and false negatives cannot both be eliminated, and reducing one usually increases the other. A BENIGN prediction is therefore not proof that no attack took place.
+
+Sources:
+- NIST SP 800-94, Guide to Intrusion Detection and Prevention Systems. <https://doi.org/10.6028/NIST.SP.800-94>
+
+## Checking an alert
+
+It is often difficult to determine why an anomaly-based alert was raised and whether it is accurate. A baseline of normal traffic helps to separate an attack from a legitimate surge of visitors (a flash crowd).
+
+Sources:
+- NIST SP 800-94, Guide to Intrusion Detection and Prevention Systems. <https://doi.org/10.6028/NIST.SP.800-94>
+- RFC 4732, Internet Denial-of-Service Considerations. <https://www.rfc-editor.org/rfc/rfc4732>

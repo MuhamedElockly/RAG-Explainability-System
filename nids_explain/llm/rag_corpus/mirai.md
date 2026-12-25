@@ -1,17 +1,53 @@
-# MIRAI — IoT botnet archetype (and cousins)
+# MIRAI: IoT botnet attacks
 
-## What “Mirai-class” evokes for analysts
+## Definition
 
-Mirai and derivative IoT malware families brute default credentials via Telnet/TR-069-ish vectors, BusyBox scanning, IRC/C2 ladders, scripted wget/curl drop stages, simplistic DDoS cannons (UDP/TCP GRE variants), churning heterogeneous device ASNs—cameras, DVRs, gateways, routers, printers—with limited RAM and asymmetric uplinks feeding attack traffic.
+Mirai is malware that infects IoT devices and joins them into a botnet used for DDoS attacks. The affected devices were mainly home routers, network cameras and digital video recorders. The botnet peaked at about 600,000 infections in late 2016.
 
-## Flow-level intuition
+Sources:
+- Antonakakis et al., Understanding the Mirai Botnet, USENIX Security 2017. <https://www.usenix.org/system/files/conference/usenixsecurity17/sec17-antonakakis.pdf>
+- CISA Alert TA16-288A, Heightened DDoS Threat Posed by Mirai and Other Botnets. <https://www.cisa.gov/news-events/alerts/2016/10/14/heightened-ddos-threat-posed-mirai-and-other-botnets>
 
-Outbound scanning shows many ephemeral connections to disparate destination :23 / :2323-like services (depending on vantage), asymmetric packet sizes (small exploits + larger binary pulls), geographically scattered targets, bursty parallelism from bot coordination windows, TTL/TOS quirks (less reliable at flow stats), cyclic attack participation vs idle scanning sleep patterns.
+## Mirai attacks in the CICIoT2023 dataset
 
-## Distinguishing from generic DDoS and benign IoT chatter
+CICIoT2023 contains three flood variants of Mirai. GREIP flood sends encapsulated packets inside GRE, with random inner addresses and ports and real outer addresses. GREETH flood is similar but uses encapsulation based on the Ethernet header. UDPPlain floods the target with UDP packets that repeat a packet segment and carry a different payload each time.
 
-Misconfigured multicast/SSDP chatter can amplify noise benignly vs malicious amplification abuse. Telemetry-only IoT can be volumetric toward cloud brokers—inventory roles matter. Attribution to “Mirai” in IDS labels reflects training dataset taxonomy; treat wording as heuristic class naming, not binary forensics attribution.
+Sources:
+- Neto et al., CICIoT2023, Sensors 23(13), 5941, 2023. <https://doi.org/10.3390/s23135941>
 
-## Defensive correlations
+## Scanning and infection
 
-Isolate IoT VLANs without inbound reachability except via broker, forbid default passwords, firmware lifecycle, egress filtering limiting unnecessary TCP fan-out toward internet telnet-era ports where applicable without breaking ops, anomaly detection inside IoT subnets with east-west vantage.
+Mirai sends TCP SYN probes to pseudorandom IPv4 addresses on Telnet ports 23 and 2323. When a device answers, it tries to log in with username and password pairs from a list of 62 default credentials. After a successful login, it reports the device to a server, and a loader installs the malware. Later variants also scanned TCP port 7547 on routers.
+
+Sources:
+- Antonakakis et al., Understanding the Mirai Botnet, USENIX Security 2017. <https://www.usenix.org/system/files/conference/usenixsecurity17/sec17-antonakakis.pdf>
+- CISA Alert TA16-288A, Heightened DDoS Threat Posed by Mirai and Other Botnets. <https://www.cisa.gov/news-events/alerts/2016/10/14/heightened-ddos-threat-posed-mirai-and-other-botnets>
+
+## Command and control
+
+An infected device listens for attack commands from a command-and-control server and keeps scanning for new victims at the same time. The malware does not survive a reboot, but a device with an unchanged default password can be infected again quickly.
+
+Sources:
+- Antonakakis et al., Understanding the Mirai Botnet, USENIX Security 2017. <https://www.usenix.org/system/files/conference/usenixsecurity17/sec17-antonakakis.pdf>
+- CISA Alert TA16-288A, Heightened DDoS Threat Posed by Mirai and Other Botnets. <https://www.cisa.gov/news-events/alerts/2016/10/14/heightened-ddos-threat-posed-mirai-and-other-botnets>
+
+## Types of flood launched by Mirai
+
+In a study of 15,194 Mirai attack commands, about a third were volumetric, 40% aimed at exhausting TCP state and a third were application-layer attacks. They included HTTP, UDP, ACK, SYN, GRE-IP and GRE-Ethernet floods. Only 2.8% relied on bandwidth amplification.
+
+Sources:
+- Antonakakis et al., Understanding the Mirai Botnet, USENIX Security 2017. <https://www.usenix.org/system/files/conference/usenixsecurity17/sec17-antonakakis.pdf>
+
+## Difference from other DDoS classes
+
+Mirai attacks are DDoS attacks, so their traffic can resemble the DDOS class. In CICIoT2023 the MIRAI class covers only the GREIP, GREETH and UDPPlain floods. A MIRAI prediction means the traffic resembles these floods. It does not prove that a device is infected with Mirai.
+
+Sources:
+- Neto et al., CICIoT2023, Sensors 23(13), 5941, 2023. <https://doi.org/10.3390/s23135941>
+
+## Response
+
+Disconnect an infected device from the network, reboot it to clear the malware from memory, and change the default password before reconnecting it. Monitor TCP ports 23 and 2323 for attempts to control devices over Telnet, look for suspicious traffic on port 48101, and disable UPnP on routers unless it is needed.
+
+Sources:
+- CISA Alert TA16-288A, Heightened DDoS Threat Posed by Mirai and Other Botnets. <https://www.cisa.gov/news-events/alerts/2016/10/14/heightened-ddos-threat-posed-mirai-and-other-botnets>

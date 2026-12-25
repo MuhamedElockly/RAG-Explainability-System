@@ -50,7 +50,7 @@ For each window of traffic, the explainability system works as follows:
 |---|---|
 | ![Report page 1](docs/images/sample_report_page1.png) | ![Report page 2](docs/images/sample_report_page2.png) |
 
-The prediction, SHAP values and retrieved text come from a run of this repository. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
+The prediction, SHAP values and retrieved text come from a run of release `v1.0-submission`; newer reports also print the sources of each passage. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
 
 ### How to read a report
 
@@ -61,7 +61,7 @@ The prediction, SHAP values and retrieved text come from a run of this repositor
 | **Top-3 probabilities** | The three most likely classes. Close values mean the model hesitated between them. |
 | **SHAP chart** | The features with the largest effect. Bars to the right raised the probability of the predicted class, bars to the left lowered it. |
 | **Explanation** | The LLM's plain-language reading of the prediction, the SHAP values and the retrieved text. |
-| **Reference knowledge** | The passages retrieved from the knowledge corpus, so the explanation can be checked against them. |
+| **Reference knowledge** | The passages retrieved from the knowledge corpus, each with its sources, so the explanation can be checked against them. |
 
 Each report covers one window. A run samples 8 random windows by default and writes a report for each one predicted as an attack.
 
@@ -146,7 +146,8 @@ fix_assets.py             Optional: checks the model files
 
 | Item | Value |
 |------|-------|
-| Knowledge corpus | One Markdown file per class, one chunk per `##` section |
+| Knowledge corpus | 8 Markdown files, one per class; 57 sections, each one chunk with its own source links |
+| Corpus sources | CICIoT2023 paper, MITRE ATT&CK, CISA, NIST SP 800-94, OWASP, RFC 3833, 4732 and 4987, USENIX Security study of Mirai |
 | Embedding model | `all-MiniLM-L6-v2` |
 | Vector store | Chroma |
 | Retrieved text | 6 chunks: up to 4 from the predicted class, the rest from the whole corpus |

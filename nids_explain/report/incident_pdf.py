@@ -187,7 +187,10 @@ def write_incident_pdf(
                 r.need(0.07)
                 r.text(f"{rank}. {section}", weight="bold", width=80)
                 r.text(chunk_id, size=8, color=_MUTED, width=110)
+            body, _, sources = body.partition("\nSources:\n")
             r.text(body, size=9, width=102)
+            for source in sources.splitlines():
+                r.text("Source: " + source.lstrip("- "), size=7.5, color=_MUTED, width=122)
             r.space(0.012)
         if truncated:
             r.text("Shortened for this report; the full text was given to the LLM.", size=9, color=_MUTED)

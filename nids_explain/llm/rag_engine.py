@@ -81,7 +81,10 @@ def _parse_markdown_corpus(corpus_dir: Path) -> list[dict[str, str]]:
             sections.append((current_heading, tail))
 
         for heading, body in sections:
-            if not body.strip():
+            # The sources are kept out of the embedded text: links would only add noise.
+            body, _, sources = body.partition("\nSources:\n")
+            # Skip a section that holds nothing but the document title.
+            if not any(ln.strip() and not ln.startswith("#") for ln in body.splitlines()):
                 continue
             cid = f"{stem}-{_slug(heading)}"
             embed_text = (
@@ -93,6 +96,7 @@ def _parse_markdown_corpus(corpus_dir: Path) -> list[dict[str, str]]:
                     "attack_family": family,
                     "section": heading[:200],
                     "text": embed_text,
+                    "sources": sources.strip(),
                 }
             )
 
@@ -168,6 +172,7 @@ def _ensure_bundle():
             {
                 "attack_family": c["attack_family"],
                 "section": c["section"],
+                "sources": c["sources"],
             }
             for c in chunk_rows
         ]
@@ -207,19 +212,20 @@ def retrieve_for_incident(predicted_class: str, event: dict | None) -> list[dict
     k_filtered = max(1, min(RAG_TOP_K_FILTERED, RAG_TOP_K))
     k_total = max(1, RAG_TOP_K)
 
-    def _normalize(res: dict) -> list[tuple[str, str, str, float]]:
-        out: list[tuple[str, str, str, float]] = []
+    def _normalize(res: dict) -> list[tuple[str, str, str, str]]:
+        out: list[tuple[str, str, str, str]] = []
         if not res or not res.get("ids") or not res["ids"][0]:
             return out
         for i, doc_id in enumerate(res["ids"][0]):
             doc = (res["documents"] or [[]])[0][i]
             meta = (res["metadatas"] or [[]])[0][i] or {}
-            dist = (res["distances"] or [[]])[0][i] if res.get("distances") else 0.0
-            out.append((str(doc_id), str(doc), str(meta.get("section", "")), float(dist)))
+            out.append(
+                (str(doc_id), str(doc), str(meta.get("section", "")), str(meta.get("sources", "")))
+            )
         return out
 
     seen: set[str] = set()
-    merged: list[tuple[str, str, str, float]] = []
+    merged: list[tuple[str, str, str, str]] = []
 
     try:
         r1 = collection.query(
@@ -250,8 +256,9 @@ def retrieve_for_incident(predicted_class: str, event: dict | None) -> list[dict
                 merged.append(item)
 
     ordered: list[dict[str, Any]] = []
-    for rank, (doc_id, doc, sec, _) in enumerate(merged, start=1):
-        ordered.append({"id": doc_id, "section": sec, "text": doc, "rank": rank})
+    for rank, (doc_id, doc, sec, sources) in enumerate(merged, start=1):
+        text = f"{doc}\n\nSources:\n{sources}" if sources else doc
+        ordered.append({"id": doc_id, "section": sec, "text": text, "rank": rank})
     return ordered
 
 

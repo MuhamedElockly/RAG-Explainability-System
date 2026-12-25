@@ -86,7 +86,24 @@ Files with other names under that folder are **ignored** unless you extend `_FIL
 
 ### 3.2 Top-level title lines (`# ...`)
 
-Lines starting with a single `#` are treated like normal prose in the **first section** (“Introduction”). They do **not** start a new chunk by themselves—the chunking rule is **`##`-only**.
+The `# ...` line is the title of the document. A section that holds nothing but the title is not indexed.
+
+### 3.3 Sources
+
+The corpus is a summary of public sources in our own words: the CICIoT2023 paper, MITRE ATT&CK, CISA, NIST, OWASP, the relevant RFCs and the USENIX Security study of Mirai. Every `##` section ends with a `Sources:` list that names each source with its link:
+
+```text
+## Section heading
+
+Text of the section.
+
+Sources:
+- Name of the source. <https://link>
+```
+
+The list is stored as metadata and is not embedded, so links do not affect retrieval. It is added back to the text given to the LLM and printed under each passage in the PDF report. The advice in the `Response` sections and the notes on how to read a prediction apply these sources to this system.
+
+To extend the corpus, add a `##` section with its sources. The store is rebuilt automatically on the next run.
 
 ---
 
@@ -117,7 +134,7 @@ Attack coarse class: <FAMILY>. Section: <heading>.
 - Embedding models behave best when the vector represents a **standalone semantic unit**.
 - Putting the coarse class name and section title inside the embedding text aligns the vector space with **filter predicates** (`where: attack_family`) and improves similarity when queries mention the predicted family.
 
-Chunk **IDs** look like `{file_stem}-{slugified_heading}`—for example `ddos-operational-overview` style strings—built in `_parse_markdown_corpus()` (`nids_explain/llm/rag_engine.py`).
+Chunk **IDs** look like `{file_stem}-{slugified_heading}`—for example `ddos-definition` style strings—built in `_parse_markdown_corpus()` (`nids_explain/llm/rag_engine.py`).
 
 ### 4.2 Metadata per chunk
 
@@ -127,6 +144,7 @@ Each chunk carries Chroma metadata (used for filtering, not embedding):
 |----------------|---------|
 | `attack_family` | Coarse IDS label string, e.g. `DDOS` |
 | `section` | Heading text (truncated to 200 chars for storage hygiene) |
+| `sources` | The source list of the section, with links |
 
 ### 4.3 What this chunking deliberately avoids
 
