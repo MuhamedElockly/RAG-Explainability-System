@@ -52,6 +52,19 @@ For each window of traffic, the explainability system works as follows:
 
 The prediction, SHAP values and retrieved text come from a run of this repository. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
 
+### How to read a report
+
+| Part of the report | Meaning |
+|--------------------|---------|
+| **Predicted class** | The class with the highest probability for this window. |
+| **Model confidence** | The probability of that class, from the model's softmax output. It shows how sure the model is, not whether the prediction is correct. |
+| **Top-3 probabilities** | The three most likely classes. Close values mean the model hesitated between them. |
+| **SHAP chart** | The features with the largest effect. Bars to the right raised the probability of the predicted class, bars to the left lowered it. |
+| **Explanation** | The LLM's plain-language reading of the prediction, the SHAP values and the retrieved text. |
+| **Reference knowledge** | The passages retrieved from the knowledge corpus, so the explanation can be checked against them. |
+
+Each report covers one window. A run samples 8 random windows by default and writes a report for each one predicted as an attack.
+
 ## Quick start
 
 Python 3.10 or later. A GPU is optional for the explainability system and recommended for training.
@@ -147,3 +160,13 @@ The full design is in [docs/RAG_SYSTEM.md](docs/RAG_SYSTEM.md).
 - **Balancing order.** Undersampling and SMOTE run before the train/validation/test split.
 - **Offline input.** The system reads feature CSV files. It does not capture live packets or extract features from them.
 - **SHAP values are approximate.** They describe the model's behavior, not the cause of the traffic.
+
+## Dataset reference
+
+CICIoT2023 dataset, Canadian Institute for Cybersecurity, University of New Brunswick. Available from: <https://www.unb.ca/cic/datasets/iotdataset-2023.html>
+
+E. C. P. Neto, S. Dadkhah, R. Ferreira, A. Zohourian, R. Lu and A. A. Ghorbani, "CICIoT2023: A Real-Time Dataset and Benchmark for Large-Scale Attacks in IoT Environment," *Sensors*, vol. 23, no. 13, 5941, 2023. <https://doi.org/10.3390/s23135941>
+
+## License
+
+The code is released under the [MIT License](LICENSE). The dataset is not part of this repository and has its own terms.
