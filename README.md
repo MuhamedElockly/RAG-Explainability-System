@@ -50,7 +50,7 @@ For each window of traffic, the explainability system works as follows:
 |---|---|
 | ![Report page 1](docs/images/sample_report_page1.png) | ![Report page 2](docs/images/sample_report_page2.png) |
 
-The prediction, SHAP values and retrieved text come from a run of release `v1.0-submission`; newer reports also print the sources of each passage. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
+The prediction, SHAP values and retrieved text come from a run of this repository. Each passage is printed with its sources. The explanation text in this sample was written by Claude in place of Gemini, as the report states.
 
 ### How to read a report
 
@@ -146,7 +146,7 @@ fix_assets.py             Optional: checks the model files
 
 | Item | Value |
 |------|-------|
-| Knowledge corpus | 8 Markdown files, one per class; 57 sections, each one chunk with its own source links |
+| Knowledge corpus | 8 Markdown files, one per class; 66 sections, each one chunk with its own source links |
 | Corpus sources | CICIoT2023 paper, MITRE ATT&CK, CISA, NIST SP 800-94, OWASP, RFC 3833, 4732 and 4987, USENIX Security study of Mirai |
 | Embedding model | `all-MiniLM-L6-v2` |
 | Vector store | Chroma |

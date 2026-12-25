@@ -317,7 +317,7 @@ Procedure (`retrieve_for_incident()`):
 
 1. **Filtered query**: `collection.query(..., n_results=k_filtered, where={attack_family=fam})`.
 2. Dedupe ids into `merged`.
-3. If fewer than **`RAG_TOP_K`** chunks, run a **second unfiltered query** with `n_results ≈ k_total + k_filtered`, walk results in order, append unseen ids until `k_total` or exhaustion.
+3. If fewer than **`RAG_TOP_K`** chunks, run a **second unfiltered query** with `n_results = 4 × k_total`, walk results in order, append chunks with an unseen id and an unseen section heading until `k_total` or exhaustion.
 
 **Why two stages:** metadata filter prevents pulling DDOS lore when spoofing dominates semantically ambiguous queries; widening fills shortfalls if taxonomy mismatch or embeddings blur families.
 

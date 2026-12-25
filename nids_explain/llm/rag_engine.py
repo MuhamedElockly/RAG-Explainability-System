@@ -245,13 +245,14 @@ def retrieve_for_incident(predicted_class: str, event: dict | None) -> list[dict
     if need > 0:
         r2 = collection.query(
             query_texts=[q],
-            n_results=k_total + k_filtered,
+            n_results=4 * k_total,
             include=["documents", "metadatas", "distances"],
         )
         for item in _normalize(r2):
             if len(merged) >= k_total:
                 break
-            if item[0] not in seen:
+            # The class files share some headings; the same one from another class would repeat.
+            if item[0] not in seen and item[2] not in {m[2] for m in merged}:
                 seen.add(item[0])
                 merged.append(item)
 
