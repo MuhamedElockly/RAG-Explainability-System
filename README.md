@@ -153,6 +153,14 @@ fix_assets.py             Optional: checks the model files
 | Retrieved text | 6 chunks: up to 4 from the predicted class, the rest from the whole corpus |
 | LLM | Gemini 2.5 Flash (configurable) |
 
+How a passage is found:
+
+1. Each knowledge file is split at its `##` headings. Every section becomes one passage.
+2. The source list of the section is set aside, and only the heading and the text are turned into a vector. Links therefore do not affect the search.
+3. The query is built from the predicted class, the top-3 probabilities and the names of the top SHAP features.
+4. The store returns the sections closest in meaning to the query: up to 4 from the predicted class, then the closest ones from the whole corpus, without repeating a heading.
+5. The sources are added back to the selected sections, which go to the LLM and into the report.
+
 The full design is in [docs/RAG_SYSTEM.md](docs/RAG_SYSTEM.md).
 
 ## Dataset reference
