@@ -155,13 +155,6 @@ fix_assets.py             Optional: checks the model files
 
 The full design is in [docs/RAG_SYSTEM.md](docs/RAG_SYSTEM.md).
 
-## Known limitations
-
-- **The included model predates a label fix.** It was trained with the original notebook, where five label names did not match the dataset: `DDoS-RSTFINFlood`, `MITM-ArpSpoofing`, `VulnerabilityScan`, `SqlInjection` and `Uploading_Attack`. Those attacks were grouped under `BENIGN`, so the included model does not detect them reliably. The code in `training/` and `nids_explain/` now uses the dataset's names; the model needs retraining to benefit from it.
-- **Balancing order.** Undersampling and SMOTE run before the train/validation/test split.
-- **Offline input.** The system reads feature CSV files. It does not capture live packets or extract features from them.
-- **SHAP values are approximate.** They describe the model's behavior, not the cause of the traffic.
-
 ## Dataset reference
 
 CICIoT2023 dataset, Canadian Institute for Cybersecurity, University of New Brunswick. Available from: <https://www.unb.ca/cic/datasets/iotdataset-2023.html>
